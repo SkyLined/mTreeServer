@@ -47,7 +47,7 @@ try:
         pass;
   
   import sys, urllib.request, urllib.parse, urllib.error;
-  from mHTTPClient import cHTTPClient;
+  from mHTTPClient import cClient as cHTTPClient;
   from mTreeServer import cTreeServer;
   
   bQuick = False;
@@ -80,20 +80,22 @@ try:
   assert not bQuick or not bFull, \
       "Cannot test both quick and full!";
   
-  oTreeServer = cTreeServer("Test server");
+  oTreeServer = cTreeServer(
+    "Test server",
+    bRaiseExceptionsInRequestHandler = True,
+  );
   
   oChildNode1 = oTreeServer.foCreateChild("First child (html)", "html", "Test <b>html</b>");
-  oChildNode1_1 = oChildNode1.foCreateChild("First grantchild");
-  oChildNode1_2 = oChildNode1.foCreateChild("Second grantchild (link target)", "text", "Text text");
+  oChildNode1_1 = oChildNode1.foCreateChild("First grandchild");
+  oChildNode1_2 = oChildNode1.foCreateChild("Second grandchild (link target)", "text", "Text text");
   
   oChildNode2 = oTreeServer.foCreateChild("Second child (markdown)", "markdown", "Test **markdown**");
   oChildNode3 = oTreeServer.foCreateChild("Third child (link to site)", "url-link", "https://example.com");
   
-  oChildNode4 = oTreeServer.foCreateChild("Fourth child (link to Second grantchild)").fLinkToNode(oChildNode1_2);
+  oChildNode4 = oTreeServer.foCreateChild("Fourth child (link to Second grandchild)").fLinkToNode(oChildNode1_2);
   
   oTreeServer.fMakeStatic();
   print("Server running @ %s" % oTreeServer.oURL);
-  urllib.request.urlopen(str("http://example.com"));
   oClient = cHTTPClient();
   for oURL in [
     oTreeServer.oURL,

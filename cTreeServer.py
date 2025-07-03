@@ -33,21 +33,28 @@ def foCreateResponseForRequest(
     oRequest,
     *,
     uStatusCode = 200,
-    sbMediaType = None,
-    sbBody = None,
+    sb0Body = None,
+    sb0MediaType = None,
     sb0Charset = None,
   ):
-  return oRequest.foCreateResponse(
+  oResponse = oRequest.foCreateResponse(
     uzStatusCode = uStatusCode,
-    sb0MediaType = sbMediaType,
-    sb0Body = sbBody,
-    sb0Charset = sb0Charset,
+    sb0Body = sb0Body,
+    bSetContentLengthHeader = True,
   );
+  if sb0MediaType:
+    oResponse.fSetContentTypeHeader(
+      sbMediaType = sb0MediaType,
+      sb0Charset = sb0Charset,
+    );
+  return oResponse;
+
 def foCreateResponseForRequestAndFile(oRequest, oFile):
   # Pick a media type based on the extension or use the default if there
   # is no known media type for this extension.
-  return oRequest.foCreateResponse(
-    uzStatusCode = 200,
+  return foCreateResponseForRequest(
+    oRequest,
+    uStatusCode = 200,
     sb0MediaType = mHTTPProtocol.fsb0GetMediaTypeForExtension(oFile.s0Extension) or b"application/octet-stream",
     sb0Body = oFile.fsbRead(),
   );
@@ -63,7 +70,12 @@ class cTreeServer(cTreeNode):
     else:
       assert m0HTTPServer is not None, \
           "`cTreeServer` depends on `mHTTPServer` unless you call it with `bOffline = True`";
-      oSelf.__o0HTTPServer = m0HTTPServer.cHTTPServer(oSelf.__ftxRequestHandler, **dxHTTPServerArguments);
+      oSelf.__o0HTTPServer = m0HTTPServer.cServer(oSelf.__ftxRequestHandler, **dxHTTPServerArguments);
+      oSelf.__o0HTTPServer.fAddCallback(
+        "exception in request handler",
+        lambda oHTTPServer, oException:
+          print(f"Exception in request handler: %s" % repr(oException)),
+      );
     oSelf.sTitle = sTitle;
     oSelf.__bStatic = False;
     oSelf.doFile_by_sRelativeURL = {};
@@ -158,16 +170,15 @@ class cTreeServer(cTreeNode):
   def __ftxRequestHandler(oSelf, oHTTPServer, oConnectionFromClient, oRequest):
     # Parse the URL in the request and extract the URL-decoded "path" component.
     oRequestURL = oHTTPServer.foGetURLForRequest(oRequest);
-    sPath = oRequestURL.sURLDecodedPath;
+    sPath = oRequestURL.sPath;
 #    print ("oRequest.sbURL: %s" % repr(oRequest.sbURL));
 #    print ("oRequestURL: %s" % str(oRequestURL));
-#    print ("oRequest.sURLDecodedPath: %s" % repr(oRequestURL.sURLDecodedPath));
+#    print ("oRequestURL.sPath: %s" % repr(oRequestURL.sPath));
     return (
       oSelf.__foCreateResponseForRequestAndPath(
         oRequest,
         sPath,
       ),
-      oRequest.bIndicatesConnectionShouldBeClosed,
       None, # No next connection handler
     );
   
@@ -180,7 +191,7 @@ class cTreeServer(cTreeNode):
       return foCreateResponseForRequest(
         oRequest,
         uStatusCode = 405,
-        sbBody = b"Method %s not allowed" % oRequest.sbMethod,
+        sb0Body = b"Method %s not allowed" % oRequest.sbMethod,
       );
     # handle index HTML
     if sPath == "/":
@@ -215,8 +226,8 @@ class cTreeServer(cTreeNode):
       oSelf.fDiscardUserState();
       return foCreateResponseForRequest(
         oRequest,
-        sbMediaType = gsbJSONMediaType,
-        sbBody = bytes(sBody, "utf-8", "strict"),
+        sb0Body = bytes(sBody, "utf-8", "strict"),
+        sb0MediaType = gsbJSONMediaType,
         sb0Charset = b"utf-8",
       );
     if sPath == "/stop":
@@ -224,7 +235,7 @@ class cTreeServer(cTreeNode):
       oSelf.fStop();
       return foCreateResponseForRequest(
         oRequest,
-        sbBody = b"Stopping",
+        sb0Body = b"Stopping",
       );
     
     # Path not found
